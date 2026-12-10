@@ -469,7 +469,12 @@
         selectedButton.classList.add("wrong");
         buttons[item.correct].classList.add("correct");
         feedbackEl.className = "feedback wrong-feedback show";
-        feedbackEl.innerHTML = '<span class="mushroom-cloud" aria-hidden="true"></span><span>Wrong — launch aborted.</span>';
+        const cloud = document.createElement("span");
+        cloud.className = "mushroom-cloud";
+        cloud.setAttribute("aria-hidden", "true");
+        const message = document.createElement("span");
+        message.textContent = `Wrong — launch aborted. Correct answer: ${item.answers[item.correct]}.`;
+        feedbackEl.replaceChildren(cloud, message);
       }
 
       scoreEl.textContent = score;
