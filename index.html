@@ -505,7 +505,9 @@
         feedbackEl.innerHTML = '<span class="feedback-orbit" aria-hidden="true">✓</span><span>Correct! Stellar work.</span>';
       } else {
         selectedButton.classList.add("wrong");
+        selectedButton.append(" (Incorrect choice)");
         buttons[item.correct].classList.add("correct");
+        buttons[item.correct].append(" (Correct answer)");
         feedbackEl.className = "feedback wrong-feedback show";
         const cloud = document.createElement("span");
         cloud.className = "mushroom-cloud";
