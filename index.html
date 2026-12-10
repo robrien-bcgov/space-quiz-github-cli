@@ -394,7 +394,7 @@
           <span class="result-emoji" id="result-emoji" aria-hidden="true"></span>
           <p class="eyebrow">Mission complete</p>
           <h1>Final score</h1>
-          <p class="result-score"><span id="final-score">0</span>/10</p>
+          <p class="result-score"><span id="final-score">0</span>/<span id="total-questions">10</span></p>
           <p class="result-copy" id="result-copy"></p>
           <button class="restart" id="restart" type="button">Explore again ↻</button>
         </div>
@@ -419,6 +419,7 @@
     let index = 0;
     let score = 0;
     let locked = false;
+    let runQuestions = [];
 
     const quiz = document.getElementById("quiz");
     const results = document.getElementById("results");
@@ -430,15 +431,50 @@
     const progressTrack = document.querySelector(".progress-track");
     const feedbackEl = document.getElementById("feedback");
 
+    function shuffle(items) {
+      const shuffled = [...items];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    function startNewRun() {
+      const previousQuestionOrder = runQuestions.map(item => item.question).join("\0");
+      let shuffledQuestions = shuffle(questions).map(item => {
+        const choices = shuffle(item.answers.map((answer, originalIndex) => ({ answer, originalIndex })));
+        if (choices.every((choice, choiceIndex) => choice.answer === item.answers[choiceIndex])) {
+          choices.push(choices.shift());
+        }
+
+        return {
+          question: item.question,
+          answers: choices.map(choice => choice.answer),
+          correct: choices.findIndex(choice => choice.originalIndex === item.correct)
+        };
+      });
+
+      const nextQuestionOrder = shuffledQuestions.map(item => item.question).join("\0");
+      if (runQuestions.length && nextQuestionOrder === previousQuestionOrder) {
+        shuffledQuestions.push(shuffledQuestions.shift());
+      }
+
+      runQuestions = shuffledQuestions;
+      index = 0;
+      score = 0;
+      locked = false;
+    }
+
     function renderQuestion(focusHeading = false) {
       locked = false;
-      const item = questions[index];
-      numberEl.textContent = `Question ${index + 1} of ${questions.length}`;
+      const item = runQuestions[index];
+      numberEl.textContent = `Question ${index + 1} of ${runQuestions.length}`;
       questionEl.textContent = item.question;
       answersEl.replaceChildren();
       feedbackEl.className = "feedback";
       feedbackEl.replaceChildren();
-      progressEl.style.width = `${((index + 1) / questions.length) * 100}%`;
+      progressEl.style.width = `${((index + 1) / runQuestions.length) * 100}%`;
       progressTrack.setAttribute("aria-valuenow", String(index + 1));
       scoreEl.textContent = score;
 
@@ -458,7 +494,7 @@
       if (locked) return;
       locked = true;
 
-      const item = questions[index];
+      const item = runQuestions[index];
       const buttons = [...answersEl.querySelectorAll(".answer")];
       buttons.forEach(button => button.disabled = true);
 
@@ -482,7 +518,7 @@
       scoreEl.textContent = score;
       window.setTimeout(() => {
         index++;
-        if (index < questions.length) renderQuestion(true);
+        if (index < runQuestions.length) renderQuestion(true);
         else showResults();
       }, 1250);
     }
@@ -492,6 +528,7 @@
       results.hidden = false;
       const finalScoreEl = document.getElementById("final-score");
       finalScoreEl.textContent = "0";
+      document.getElementById("total-questions").textContent = runQuestions.length;
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reducedMotion) {
         finalScoreEl.textContent = score;
@@ -528,14 +565,14 @@
     }
 
     document.getElementById("restart").addEventListener("click", () => {
-      index = 0;
-      score = 0;
+      startNewRun();
       results.hidden = true;
       quiz.hidden = false;
       renderQuestion();
       document.querySelector(".answer").focus();
     });
 
+    startNewRun();
     renderQuestion();
   </script>
 </body>
