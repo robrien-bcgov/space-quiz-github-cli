@@ -383,7 +383,7 @@
 
         <div class="question-area">
           <p class="eyebrow" id="question-number">Question 1 of 10</p>
-          <h1 id="question"></h1>
+          <h1 id="question" tabindex="-1" aria-describedby="question-number"></h1>
           <div class="answers" id="answers" aria-label="Answer choices"></div>
           <div class="feedback" id="feedback" aria-live="assertive"></div>
         </div>
@@ -430,7 +430,7 @@
     const progressTrack = document.querySelector(".progress-track");
     const feedbackEl = document.getElementById("feedback");
 
-    function renderQuestion() {
+    function renderQuestion(focusHeading = false) {
       locked = false;
       const item = questions[index];
       numberEl.textContent = `Question ${index + 1} of ${questions.length}`;
@@ -450,6 +450,8 @@
         button.addEventListener("click", () => chooseAnswer(answerIndex, button));
         answersEl.appendChild(button);
       });
+
+      if (focusHeading) questionEl.focus();
     }
 
     function chooseAnswer(answerIndex, selectedButton) {
@@ -480,7 +482,7 @@
       scoreEl.textContent = score;
       window.setTimeout(() => {
         index++;
-        if (index < questions.length) renderQuestion();
+        if (index < questions.length) renderQuestion(true);
         else showResults();
       }, 1250);
     }
