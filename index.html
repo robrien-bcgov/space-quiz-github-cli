@@ -191,7 +191,8 @@
     }
 
     .answer:focus-visible,
-    .restart:focus-visible {
+    .restart:focus-visible,
+    .copy-result:focus-visible {
       outline: 3px solid #ffd166;
       outline-offset: 3px;
     }
@@ -308,7 +309,21 @@
       font-size: 1.05rem;
     }
 
-    .restart {
+    .mission-report {
+      padding: 18px;
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      background: var(--option);
+    }
+
+    .mission-report p:last-child { margin-bottom: 0; }
+    .report-rank { font-weight: 800; }
+    .report-slowest { color: var(--muted); }
+    .result-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .copy-status { min-height: 1.5em; margin: 10px 0 0; color: var(--muted); }
+
+    .restart,
+    .copy-result {
       min-height: 52px;
       padding: 0 22px;
       border: 0;
@@ -322,7 +337,8 @@
       transition: transform .16s, filter .16s;
     }
 
-    .restart:hover { transform: translateY(-2px); filter: brightness(1.06); }
+    .restart:hover, .copy-result:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
+    .copy-result:disabled { cursor: wait; opacity: .7; }
 
     [hidden] { display: none !important; }
 
@@ -393,10 +409,19 @@
         <div class="results-inner">
           <span class="result-emoji" id="result-emoji" aria-hidden="true"></span>
           <p class="eyebrow">Mission complete</p>
-          <h1>Final score</h1>
-          <p class="result-score"><span id="final-score">0</span>/<span id="total-questions">10</span></p>
+          <div class="mission-report">
+            <h1>Mission report</h1>
+            <p>Final score</p>
+            <p class="result-score"><span id="final-score">0</span>/<span id="total-questions">10</span></p>
+            <p class="report-rank">Rank: <span id="report-rank"></span></p>
+            <p class="report-slowest">Slowest question: <span id="report-slowest"></span></p>
+          </div>
           <p class="result-copy" id="result-copy"></p>
-          <button class="restart" id="restart" type="button">Explore again ↻</button>
+          <div class="result-actions">
+            <button class="copy-result" id="copy-result" type="button">Copy result</button>
+            <button class="restart" id="restart" type="button">Explore again ↻</button>
+          </div>
+          <p class="copy-status" id="copy-status" role="status"></p>
         </div>
       </div>
     </section>
@@ -420,6 +445,9 @@
     let score = 0;
     let locked = false;
     let runQuestions = [];
+    let questionStartedAt = 0;
+    let slowest = null;
+    let reportText = "";
 
     const quiz = document.getElementById("quiz");
     const results = document.getElementById("results");
@@ -464,6 +492,10 @@
       index = 0;
       score = 0;
       locked = false;
+      slowest = null;
+      reportText = "";
+      document.getElementById("copy-status").textContent = "";
+      document.getElementById("copy-result").disabled = false;
     }
 
     function renderQuestion(focusHeading = false) {
@@ -487,6 +519,7 @@
         answersEl.appendChild(button);
       });
 
+      questionStartedAt = performance.now();
       if (focusHeading) questionEl.focus();
     }
 
@@ -495,6 +528,8 @@
       locked = true;
 
       const item = runQuestions[index];
+      const elapsed = performance.now() - questionStartedAt;
+      if (!slowest || elapsed > slowest.elapsed) slowest = { question: item.question, elapsed };
       const buttons = [...answersEl.querySelectorAll(".answer")];
       buttons.forEach(button => button.disabled = true);
 
@@ -563,8 +598,32 @@
 
       document.getElementById("result-emoji").textContent = emoji;
       document.getElementById("result-copy").textContent = copy;
+      const percentage = score / runQuestions.length;
+      const rank = percentage === 1 ? "Space Expert" : percentage >= .7 ? "Star Voyager" :
+        percentage >= .4 ? "Space Explorer" : "Rookie Astronaut";
+      const slowestText = `${slowest.question} (${(slowest.elapsed / 1000).toFixed(1)}s)`;
+      document.getElementById("report-rank").textContent = rank;
+      document.getElementById("report-slowest").textContent = slowestText;
+      reportText = `Cosmic Quiz mission report\nScore: ${score}/${runQuestions.length}\nRank: ${rank}\nSlowest question: ${slowestText}`;
       document.getElementById("restart").focus();
     }
+
+    document.getElementById("copy-result").addEventListener("click", async () => {
+      const button = document.getElementById("copy-result");
+      const status = document.getElementById("copy-status");
+      const currentRun = runQuestions;
+      button.disabled = true;
+      status.textContent = "";
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(reportText);
+        if (runQuestions === currentRun) status.textContent = "Result copied to clipboard.";
+      } catch {
+        if (runQuestions === currentRun) status.textContent = "Could not copy. Please select and copy the mission report manually.";
+      } finally {
+        if (runQuestions === currentRun) button.disabled = false;
+      }
+    });
 
     document.getElementById("restart").addEventListener("click", () => {
       startNewRun();
